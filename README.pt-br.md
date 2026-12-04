@@ -41,7 +41,8 @@ Os valores padrão de `DB_URL`, `DB_USERNAME` e `DB_PASSWORD` valem apenas no
 modo de desenvolvimento. Em produção, as três variáveis devem ser informadas; a
 aplicação não inicia sem elas.
 
-No modo de desenvolvimento, a interface Swagger UI fica disponível em
+O servidor de desenvolvimento escuta em `127.0.0.1`, acessível apenas no
+mesmo computador. Nesse modo, a interface Swagger UI fica disponível em
 `http://localhost:8081/q/swagger-ui`. Os endpoints de health check e métricas
 Prometheus ficam em `/q/health` e `/q/metrics`.
 
@@ -51,7 +52,7 @@ Prometheus ficam em `/q/health` e `/q/metrics`.
 `email` e `password`:
 
 ```json
-{"email": "cliente@example.com", "password": "pelo-menos-8-caracteres"}
+{"email": "client@example.com", "password": "pelo-menos-8-caracteres"}
 ```
 
 O email é aparado (trim) e convertido para minúsculas antes da validação e da
@@ -68,6 +69,44 @@ ignorado. A resposta nunca inclui a senha nem o seu hash.
 | `409 Conflict` | Já existe uma conta com este email, ignorando maiúsculas e espaços nas extremidades. |
 
 Os erros usam o corpo `{"status": 409, "error": "...", "message": "..."}`.
+
+## Configuração da conta da artista
+
+A conta da artista nunca é criada pelo cadastro público. Ela é provisionada uma
+única vez por `POST /admin/artist-setup`, autorizado por um token de setup
+secreto. Antes de iniciar a aplicação, gere um token e
+informe-o por variável de ambiente (nunca o versione):
+
+```bash
+export ARTIST_SETUP_TOKEN="$(openssl rand -base64 32)"
+```
+
+Depois, com o token, envie as credenciais da artista:
+
+```json
+{"token": "<ARTIST_SETUP_TOKEN>", "email": "artist@example.com", "password": "pelo-menos-8-caracteres"}
+```
+
+Email e senha seguem as mesmas regras do cadastro de clientes, e a senha é
+armazenada apenas como hash BCrypt. O token de setup é comparado em tempo
+constante; não o registre em logs nem o inclua em requisições compartilhadas.
+Depois de criar a conta, pare a aplicação, remova `ARTIST_SETUP_TOKEN` e
+reinicie-a. O banco também permite no máximo uma conta `ARTIST`, então o setup
+permanece fechado enquanto essa conta existir.
+
+| Status | Significado |
+| --- | --- |
+| `201 Created` | Conta da artista criada; o corpo tem `id`, `email`, `role`, `status` e `createdAt`. |
+| `400 Bad Request` | Corpo ausente, JSON malformado, ou token, email ou senha inválidos. |
+| `401 Unauthorized` | O token de setup está errado. |
+| `404 Not Found` | O setup está fechado: não há `ARTIST_SETUP_TOKEN` configurado, ou já existe uma conta de artista. A resposta é a mesma nos dois casos e não verifica o token. |
+| `409 Conflict` | Já existe uma conta com este email. Ela nunca é promovida a `ARTIST`. |
+
+A restrição a localhost vale apenas no modo de desenvolvimento e não protege
+contra outros usuários ou processos no mesmo computador. Antes de habilitar o
+setup em um ambiente implantado, restrinja o acesso ao operador, use TLS e
+aplique limitação de requisições; verifique esses controles no ambiente. Mantenha
+`ARTIST_SETUP_TOKEN` ausente até que eles estejam em funcionamento.
 
 ## Executar os testes
 

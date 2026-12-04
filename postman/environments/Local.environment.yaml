@@ -5,3 +5,7 @@ values:
     value: http://localhost:8081
     enabled: true
     type: default
+  - key: artistSetupToken
+    value: ""
+    enabled: true
+    type: secret

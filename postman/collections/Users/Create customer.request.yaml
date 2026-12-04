@@ -8,6 +8,6 @@ headers:
 body:
   type: json
   data:
-    email: cliente@example.com
+    email: client@example.com
     password: at-least-8-characters
 order: 1000

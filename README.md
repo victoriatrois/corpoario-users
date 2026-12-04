@@ -43,7 +43,8 @@ The defaults for `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` apply to development
 mode only. In production, all three must be provided; the application will not
 start without them.
 
-In development mode, Swagger UI is available at
+The development server binds to `127.0.0.1`, so it is reachable only from the
+same computer. In development mode, Swagger UI is available at
 `http://localhost:8081/q/swagger-ui`. Health checks and Prometheus metrics are
 available at `/q/health` and `/q/metrics`.
 
@@ -53,7 +54,7 @@ available at `/q/health` and `/q/metrics`.
 `password`:
 
 ```json
-{"email": "cliente@example.com", "password": "at-least-8-characters"}
+{"email": "client@example.com", "password": "at-least-8-characters"}
 ```
 
 The email is trimmed and lowercased before validation and persistence, and must
@@ -70,6 +71,44 @@ password or its hash.
 | `409 Conflict` | An account with this email already exists, ignoring case and surrounding whitespace. |
 
 Errors use the body `{"status": 409, "error": "...", "message": "..."}`.
+
+## Artist account setup
+
+The artist account is never created by public registration. It is provisioned
+once through `POST /admin/artist-setup`, which is authorised by a secret setup
+token. Before starting the application, generate a long random token and provide
+it as an environment variable (never commit it):
+
+```bash
+export ARTIST_SETUP_TOKEN="$(openssl rand -base64 32)"
+```
+
+Then, with the token, send the artist's credentials:
+
+```json
+{"token": "<ARTIST_SETUP_TOKEN>", "email": "artist@example.com", "password": "at-least-8-characters"}
+```
+
+The email and password follow the same rules as customer registration, and the
+password is stored only as a BCrypt hash. The setup token is compared in
+constant time; do not log it or include it in requests shared with others.
+Once the account is created, stop the application, unset `ARTIST_SETUP_TOKEN`,
+and restart it. The database also allows at most one `ARTIST` account, so setup
+remains closed while that account exists.
+
+| Status | Meaning |
+| --- | --- |
+| `201 Created` | Artist account created; the body has `id`, `email`, `role`, `status` and `createdAt`. |
+| `400 Bad Request` | Missing body, malformed JSON, or an invalid token, email or password. |
+| `401 Unauthorized` | The setup token is wrong. |
+| `404 Not Found` | Setup is closed: no `ARTIST_SETUP_TOKEN` is configured, or an artist account already exists. The response is the same in both cases and does not check the token. |
+| `409 Conflict` | An account with this email already exists. It is never promoted to `ARTIST`. |
+
+The localhost restriction applies to development mode only and does not protect
+against other users or processes on the same computer. Before enabling setup in
+any deployed environment, restrict ingress to the operator, use TLS and apply
+rate limiting; verify these controls in that environment. Keep
+`ARTIST_SETUP_TOKEN` unset until they are in place.
 
 ## Run the tests
 

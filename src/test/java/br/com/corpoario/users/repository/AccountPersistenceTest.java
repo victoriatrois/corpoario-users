@@ -53,16 +53,16 @@ class AccountPersistenceTest {
     @Test
     void shouldNormaliseEmailAndPersistStableAccountData() {
         Account account = new Account(
-                "  Cliente@Example.COM  ",
+                "  Client@Example.COM  ",
                 PASSWORD_HASH,
                 AccountRole.CUSTOMER);
 
         QuarkusTransaction.requiringNew().run(() -> accounts.persist(account));
         Account persisted = QuarkusTransaction.requiringNew()
-                .call(() -> accounts.findByEmail("cliente@example.com").orElseThrow());
+                .call(() -> accounts.findByEmail("client@example.com").orElseThrow());
 
         assertNotNull(persisted.getId());
-        assertEquals("cliente@example.com", persisted.getEmail());
+        assertEquals("client@example.com", persisted.getEmail());
         assertEquals(AccountRole.CUSTOMER, persisted.getRole());
         assertEquals(AccountStatus.ACTIVE, persisted.getStatus());
         assertNotNull(persisted.getCreatedAt());
