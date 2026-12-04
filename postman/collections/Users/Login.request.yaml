@@ -1,0 +1,13 @@
+$kind: http-request
+id: 65baa308-c6e0-4f1d-a1e5-93da001a399c
+url: "{{baseUrl}}/login"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  data:
+    email: client@example.com
+    password: at-least-8-characters
+order: 1002

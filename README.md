@@ -19,7 +19,9 @@ Create a `.env` file in the project root with a local PostgreSQL password:
 DB_PASSWORD=local-password
 ```
 
-Load the variables into your shell, then start the database and application:
+First configure `JWT_PRIVATE_KEY_LOCATION` as described in
+[Login and JWT signing key](#login-and-jwt-signing-key). Load the database
+variables into your shell, then start the database and application:
 
 ```bash
 set -a
@@ -71,6 +73,37 @@ password or its hash.
 | `409 Conflict` | An account with this email already exists, ignoring case and surrounding whitespace. |
 
 Errors use the body `{"status": 409, "error": "...", "message": "..."}`.
+
+## Login and JWT signing key
+
+Before starting the application, configure an RSA private key for signing. For
+a local demonstration, generate a key pair once (do not replace an existing
+key, as doing so invalidates previously issued tokens):
+
+```bash
+mkdir -p .certs
+umask 077
+if [ ! -e .certs/users-private.pem ]; then
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .certs/users-private.pem
+fi
+openssl pkey -in .certs/users-private.pem -pubout -out .certs/users-public.pem
+export JWT_PRIVATE_KEY_LOCATION="file://$PWD/.certs/users-private.pem"
+```
+
+`.certs/` is ignored by Git. Never commit or share the private key. In deployed
+environments, provide the private key through a protected secret or mounted
+file and set `JWT_PRIVATE_KEY_LOCATION` to its location. Provide the public key
+to consuming services and configure them to verify the signature, issuer
+`users` and expiration. Protect login traffic with TLS and apply rate limiting
+before exposing it outside the local environment.
+
+`POST /login` accepts `{"email": "client@example.com", "password": "..."}`.
+The email is normalised as in registration. A successful response is
+`200 OK` with `{"token": "..."}`; the signed token has the account ID in
+`sub`, its role in `groups` and expires after one hour. Invalid credentials
+or a disabled account return the same `401` response without a token.
+Malformed or invalid input returns `400`. Passwords over 72 UTF-8 bytes are
+rejected to avoid BCrypt truncation.
 
 ## Artist account setup
 

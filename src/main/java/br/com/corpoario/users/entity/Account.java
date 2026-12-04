@@ -11,6 +11,8 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 
+import io.quarkus.elytron.security.common.BcryptUtil;
+
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.UUID;
@@ -85,6 +87,10 @@ public class Account {
 
     public LocalDateTime getUpdatedAt() {
         return updatedAt;
+    }
+
+    public boolean matchesPassword(String password) {
+        return BcryptUtil.matches(password, passwordHash);
     }
 
     private static String requirePasswordHash(String passwordHash) {
