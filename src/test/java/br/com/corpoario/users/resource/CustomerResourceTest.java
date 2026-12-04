@@ -49,12 +49,12 @@ class CustomerResourceTest {
     void shouldRegisterCustomerWithNormalisedEmailAndWithoutExposingPassword() {
         given()
             .contentType(JSON)
-            .body(registration("  Cliente@Example.COM  ", PASSWORD))
+            .body(registration("  Client@Example.COM  ", PASSWORD))
             .when().post("/customers")
             .then()
             .statusCode(201)
             .body("id", notNullValue())
-            .body("email", equalTo("cliente@example.com"))
+            .body("email", equalTo("client@example.com"))
             .body("role", equalTo("CUSTOMER"))
             .body("status", equalTo("ACTIVE"))
             .body("createdAt", notNullValue())
@@ -63,14 +63,14 @@ class CustomerResourceTest {
 
         List<Account> stored = accounts.listAll();
         assertEquals(1, stored.size());
-        assertEquals("cliente@example.com", stored.get(0).getEmail());
+        assertEquals("client@example.com", stored.get(0).getEmail());
     }
 
     @Test
     void shouldPersistOnlyAStrongHashAndNeverThePlaintextPassword() {
         given()
             .contentType(JSON)
-            .body(registration("cliente@example.com", PASSWORD))
+            .body(registration("client@example.com", PASSWORD))
             .when().post("/customers")
             .then()
             .statusCode(201);
@@ -87,7 +87,7 @@ class CustomerResourceTest {
         given()
             .contentType(JSON)
             .body("""
-                {"email": "artista@example.com", "password": "%s", "role": "ARTIST", "status": "DISABLED"}
+                {"email": "artist@example.com", "password": "%s", "role": "ARTIST", "status": "DISABLED"}
                 """.formatted(PASSWORD))
             .when().post("/customers")
             .then()
@@ -104,14 +104,14 @@ class CustomerResourceTest {
     void shouldRejectDuplicateEmailRegardlessOfCaseAndWhitespace() {
         given()
             .contentType(JSON)
-            .body(registration("cliente@example.com", PASSWORD))
+            .body(registration("client@example.com", PASSWORD))
             .when().post("/customers")
             .then()
             .statusCode(201);
 
         given()
             .contentType(JSON)
-            .body(registration(" CLIENTE@Example.com ", "another-password"))
+            .body(registration(" CLIENT@Example.com ", "another-password"))
             .when().post("/customers")
             .then()
             .statusCode(409)
@@ -127,10 +127,10 @@ class CustomerResourceTest {
         "{\"password\": \"a-plaintext-password\"}",
         "{\"email\": \"   \", \"password\": \"a-plaintext-password\"}",
         "{\"email\": \"not-an-email\", \"password\": \"a-plaintext-password\"}",
-        "{\"email\": \"cliente@localhost\", \"password\": \"a-plaintext-password\"}",
-        "{\"email\": \"cliente@example.com\"}",
-        "{\"email\": \"cliente@example.com\", \"password\": \"        \"}",
-        "{\"email\": \"cliente@example.com\", \"password\": \"short\"}",
+        "{\"email\": \"client@localhost\", \"password\": \"a-plaintext-password\"}",
+        "{\"email\": \"client@example.com\"}",
+        "{\"email\": \"client@example.com\", \"password\": \"        \"}",
+        "{\"email\": \"client@example.com\", \"password\": \"short\"}",
         "null",
         "{not json"
     })
@@ -151,7 +151,7 @@ class CustomerResourceTest {
 
         given()
             .contentType(JSON)
-            .body(registration("cliente@example.com", password))
+            .body(registration("client@example.com", password))
             .when().post("/customers")
             .then()
             .statusCode(201);
@@ -172,8 +172,8 @@ class CustomerResourceTest {
     @Test
     void shouldRejectPasswordOver72BytesAndEmailOver254Characters() {
         for (String body : List.of(
-                registration("cliente@example.com", "x".repeat(73)),
-                registration("cliente@example.com", "é".repeat(37)),
+                registration("client@example.com", "x".repeat(73)),
+                registration("client@example.com", "é".repeat(37)),
                 registration(emailOfLength(255), PASSWORD))) {
             given()
                 .contentType(JSON)

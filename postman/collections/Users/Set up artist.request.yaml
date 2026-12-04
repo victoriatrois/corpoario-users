@@ -1,0 +1,14 @@
+$kind: http-request
+id: 9d2b6f7e-4c1a-4e58-8b53-6a0d3f1c7e24
+url: "{{baseUrl}}/admin/artist-setup"
+method: POST
+headers:
+  Accept: application/json
+  Content-Type: application/json
+body:
+  type: json
+  data:
+    token: "{{artistSetupToken}}"
+    email: artist@example.com
+    password: at-least-8-characters
+order: 1001
