@@ -81,6 +81,19 @@ class AccountPersistenceTest {
     }
 
     @Test
+    void shouldRejectASecondArtistAccount() {
+        QuarkusTransaction.requiringNew().run(() -> accounts.persist(
+                new Account("artist@example.com", PASSWORD_HASH, AccountRole.ARTIST)));
+
+        assertThrows(PersistenceException.class, () -> QuarkusTransaction.requiringNew().run(() -> {
+            accounts.persist(new Account("another-artist@example.com", PASSWORD_HASH, AccountRole.ARTIST));
+            accounts.flush();
+        }));
+
+        QuarkusTransaction.requiringNew().run(() -> assertEquals(1, accounts.count()));
+    }
+
+    @Test
     void shouldReadDisabledStatusFromDatabase() throws SQLException {
         try (Connection connection = dataSource.getConnection()) {
             assertEquals("committed", insertWithValues(connection, "disabled@example.com", "CUSTOMER", "DISABLED"));
