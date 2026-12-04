@@ -17,7 +17,9 @@ Crie um arquivo `.env` na raiz do projeto com uma senha local do PostgreSQL:
 DB_PASSWORD=uma-senha-local
 ```
 
-Carregue as variáveis no terminal e inicie o banco e a aplicação:
+Primeiro configure `JWT_PRIVATE_KEY_LOCATION` conforme descrito em
+[Login e chave de assinatura JWT](#login-e-chave-de-assinatura-jwt). Carregue
+as variáveis do banco no terminal e inicie o banco e a aplicação:
 
 ```bash
 set -a
@@ -69,6 +71,37 @@ ignorado. A resposta nunca inclui a senha nem o seu hash.
 | `409 Conflict` | Já existe uma conta com este email, ignorando maiúsculas e espaços nas extremidades. |
 
 Os erros usam o corpo `{"status": 409, "error": "...", "message": "..."}`.
+
+## Login e chave de assinatura JWT
+
+Antes de iniciar a aplicação, configure uma chave privada RSA para assinar os
+tokens. Para uma demonstração local, gere o par de chaves uma única vez (não
+substitua uma chave existente, pois isso invalida os tokens já emitidos):
+
+```bash
+mkdir -p .certs
+umask 077
+if [ ! -e .certs/users-private.pem ]; then
+  openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out .certs/users-private.pem
+fi
+openssl pkey -in .certs/users-private.pem -pubout -out .certs/users-public.pem
+export JWT_PRIVATE_KEY_LOCATION="file://$PWD/.certs/users-private.pem"
+```
+
+`.certs/` é ignorado pelo Git. Nunca versione nem compartilhe a chave privada.
+Em ambientes implantados, forneça a chave privada por um secret protegido ou
+arquivo montado e configure `JWT_PRIVATE_KEY_LOCATION` com sua localização.
+Forneça a chave pública aos serviços consumidores e configure-os para validar
+a assinatura, o emissor `users` e a expiração. Proteja o login com TLS e aplique
+limitação de requisições antes de expô-lo fora do ambiente local.
+
+`POST /login` aceita `{"email": "client@example.com", "password": "..."}`.
+O email é normalizado como no cadastro. Em caso de sucesso, a resposta é
+`200 OK` com `{"token": "..."}`; o token assinado contém o ID da conta em
+`sub`, seu papel em `groups` e expira após uma hora. Credenciais inválidas ou
+conta desabilitada retornam a mesma resposta `401`, sem token. Entrada inválida
+ou malformada retorna `400`. Senhas com mais de 72 bytes UTF-8 são rejeitadas
+para evitar o truncamento do BCrypt.
 
 ## Configuração da conta da artista
 
