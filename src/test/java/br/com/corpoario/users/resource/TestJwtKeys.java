@@ -21,10 +21,12 @@ public class TestJwtKeys implements QuarkusTestResourceLifecycleManager {
             KeyPair keys = generator.generateKeyPair();
             directory = Files.createTempDirectory("users-jwt-test-");
             Path privateKey = directory.resolve("private.pem");
+            Path publicKey = directory.resolve("public.pem");
             Files.writeString(privateKey, pem("PRIVATE KEY", keys.getPrivate().getEncoded()));
+            Files.writeString(publicKey, pem("PUBLIC KEY", keys.getPublic().getEncoded()));
             return Map.of(
                 "smallrye.jwt.sign.key.location", privateKey.toUri().toString(),
-                "mp.jwt.verify.publickey", pem("PUBLIC KEY", keys.getPublic().getEncoded()),
+                "mp.jwt.verify.publickey.location", publicKey.toUri().toString(),
                 "mp.jwt.verify.issuer", "users");
         } catch (Exception exception) {
             throw new IllegalStateException("Could not generate test JWT keys", exception);
@@ -36,6 +38,7 @@ public class TestJwtKeys implements QuarkusTestResourceLifecycleManager {
         if (directory != null) {
             try {
                 Files.deleteIfExists(directory.resolve("private.pem"));
+                Files.deleteIfExists(directory.resolve("public.pem"));
                 Files.deleteIfExists(directory);
             } catch (IOException exception) {
                 throw new IllegalStateException("Could not remove test JWT keys", exception);
