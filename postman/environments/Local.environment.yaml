@@ -9,3 +9,7 @@ values:
     value: ""
     enabled: true
     type: secret
+  - key: userToken
+    value: ""
+    enabled: true
+    type: secret

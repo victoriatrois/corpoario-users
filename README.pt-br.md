@@ -17,9 +17,9 @@ Crie um arquivo `.env` na raiz do projeto com uma senha local do PostgreSQL:
 DB_PASSWORD=uma-senha-local
 ```
 
-Primeiro configure `JWT_PRIVATE_KEY_LOCATION` conforme descrito em
-[Login e chave de assinatura JWT](#login-e-chave-de-assinatura-jwt). Carregue
-as variáveis do banco no terminal e inicie o banco e a aplicação:
+Primeiro configure `JWT_PRIVATE_KEY_LOCATION` e `JWT_PUBLIC_KEY_LOCATION`
+conforme descrito em [Login e chave de assinatura JWT](#login-e-chave-de-assinatura-jwt).
+Carregue as variáveis do banco no terminal e inicie o banco e a aplicação:
 
 ```bash
 set -a
@@ -86,11 +86,14 @@ if [ ! -e .certs/users-private.pem ]; then
 fi
 openssl pkey -in .certs/users-private.pem -pubout -out .certs/users-public.pem
 export JWT_PRIVATE_KEY_LOCATION="file://$PWD/.certs/users-private.pem"
+export JWT_PUBLIC_KEY_LOCATION="file://$PWD/.certs/users-public.pem"
 ```
 
 `.certs/` é ignorado pelo Git. Nunca versione nem compartilhe a chave privada.
 Em ambientes implantados, forneça a chave privada por um secret protegido ou
 arquivo montado e configure `JWT_PRIVATE_KEY_LOCATION` com sua localização.
+Configure `JWT_PUBLIC_KEY_LOCATION` com a chave pública correspondente para
+que Users possa validar seus próprios tokens.
 Forneça a chave pública aos serviços consumidores e configure-os para validar
 a assinatura, o emissor `users` e a expiração. Proteja o login com TLS e aplique
 limitação de requisições antes de expô-lo fora do ambiente local.
@@ -102,6 +105,33 @@ O email é normalizado como no cadastro. Em caso de sucesso, a resposta é
 conta desabilitada retornam a mesma resposta `401`, sem token. Entrada inválida
 ou malformada retorna `400`. Senhas com mais de 72 bytes UTF-8 são rejeitadas
 para evitar o truncamento do BCrypt.
+
+## Autorização da artista para o Catálogo
+
+`GET /internal/artist-authorisation` permite ao Catálogo verificar se a conta
+autenticada pode publicar. Encaminhe o JWT do login no cabeçalho
+`Authorization: Bearer <token>`; não é necessário enviar corpo ou ID de
+conta. Users valida a assinatura, o emissor `users` e a expiração, e consulta
+o subject do token no banco. A verificação usa o status e o papel atuais da
+conta, sem confiar no papel presente no token. A expiração é verificada sem
+margem para diferenças de relógio; mantenha os relógios dos serviços
+sincronizados.
+
+| Status | Significado |
+| --- | --- |
+| `204 No Content` | A conta existe, está ativa e tem o papel `ARTIST`. |
+| `401 Unauthorised` | O token bearer está ausente, é inválido ou expirou. |
+| `403 Forbidden` | O subject autenticado é inválido ou não identifica uma conta `ARTIST` ativa. |
+
+As respostas `204` e `403` não têm corpo e não devem ser armazenadas em cache.
+O Catálogo deve negar a publicação se Users estiver indisponível ou retornar
+qualquer resposta diferente de `204`. Use TLS entre os serviços e não registre
+tokens bearer em logs.
+
+Para testar no Postman, selecione o ambiente Local, entre com as credenciais
+da artista usando a requisição Login e copie o token da resposta para a
+variável secreta de ambiente `userToken`. Depois, envie a requisição Verify
+artist authorisation. Não versione nem compartilhe o token.
 
 ## Configuração da conta da artista
 
@@ -131,7 +161,7 @@ permanece fechado enquanto essa conta existir.
 | --- | --- |
 | `201 Created` | Conta da artista criada; o corpo tem `id`, `email`, `role`, `status` e `createdAt`. |
 | `400 Bad Request` | Corpo ausente, JSON malformado, ou token, email ou senha inválidos. |
-| `401 Unauthorized` | O token de setup está errado. |
+| `401 Unauthorised` | O token de setup está errado. |
 | `404 Not Found` | O setup está fechado: não há `ARTIST_SETUP_TOKEN` configurado, ou já existe uma conta de artista. A resposta é a mesma nos dois casos e não verifica o token. |
 | `409 Conflict` | Já existe uma conta com este email. Ela nunca é promovida a `ARTIST`. |
 
@@ -146,6 +176,16 @@ aplique limitação de requisições; verifique esses controles no ambiente. Man
 ```bash
 mvn test
 ```
+
+Para também executar um teste de fumaça da aplicação empacotada no perfil de
+produção, com chaves novas fornecidas por variáveis de ambiente, execute:
+
+```bash
+sh scripts/test-production-authorisation.sh
+```
+
+O comando executa a suíte completa e o teste de integração em um banco
+descartável. As chaves temporárias são geradas e removidas automaticamente.
 
 Os testes usam um container PostgreSQL descartável, iniciado automaticamente
 pelo Quarkus Dev Services; por isso, o Docker precisa estar em execução. Eles

@@ -19,9 +19,9 @@ Create a `.env` file in the project root with a local PostgreSQL password:
 DB_PASSWORD=local-password
 ```
 
-First configure `JWT_PRIVATE_KEY_LOCATION` as described in
-[Login and JWT signing key](#login-and-jwt-signing-key). Load the database
-variables into your shell, then start the database and application:
+First configure `JWT_PRIVATE_KEY_LOCATION` and `JWT_PUBLIC_KEY_LOCATION` as
+described in [Login and JWT signing key](#login-and-jwt-signing-key). Load the
+database variables into your shell, then start the database and application:
 
 ```bash
 set -a
@@ -88,12 +88,15 @@ if [ ! -e .certs/users-private.pem ]; then
 fi
 openssl pkey -in .certs/users-private.pem -pubout -out .certs/users-public.pem
 export JWT_PRIVATE_KEY_LOCATION="file://$PWD/.certs/users-private.pem"
+export JWT_PUBLIC_KEY_LOCATION="file://$PWD/.certs/users-public.pem"
 ```
 
 `.certs/` is ignored by Git. Never commit or share the private key. In deployed
 environments, provide the private key through a protected secret or mounted
-file and set `JWT_PRIVATE_KEY_LOCATION` to its location. Provide the public key
-to consuming services and configure them to verify the signature, issuer
+file and set `JWT_PRIVATE_KEY_LOCATION` to its location. Set
+`JWT_PUBLIC_KEY_LOCATION` to the corresponding public key so Users can verify
+its own tokens. Provide the public key to consuming services and configure
+them to verify the signature, issuer
 `users` and expiration. Protect login traffic with TLS and apply rate limiting
 before exposing it outside the local environment.
 
@@ -104,6 +107,31 @@ The email is normalised as in registration. A successful response is
 or a disabled account return the same `401` response without a token.
 Malformed or invalid input returns `400`. Passwords over 72 UTF-8 bytes are
 rejected to avoid BCrypt truncation.
+
+## Artist authorisation for Catalogue
+
+`GET /internal/artist-authorisation` lets Catalogue check whether the
+authenticated account may publish. Forward the user's login JWT in the
+`Authorization: Bearer <token>` header; no request body or account ID is
+needed. Users verifies the signature, issuer `users` and expiration, then
+looks up the token's subject in its database. It checks the current account
+status and role rather than trusting the role in the token. Token expiration
+is checked without clock skew, so keep service clocks synchronized.
+
+| Status | Meaning |
+| --- | --- |
+| `204 No Content` | The account exists, is active and has the `ARTIST` role. |
+| `401 Unauthorised` | The bearer token is missing, invalid or expired. |
+| `403 Forbidden` | The authenticated subject is invalid or does not identify an active `ARTIST` account. |
+
+The `204` and `403` responses have no body and must not be cached. Catalogue
+must deny publication if Users cannot be reached or returns any response other
+than `204`. Use TLS between services and do not log bearer tokens.
+
+To try this in Postman, select the Local environment, log in with the artist's
+credentials using the Login request, and copy the response token into the
+secret `userToken` environment variable. Then send Verify artist authorisation.
+Do not commit or share the token.
 
 ## Artist account setup
 
@@ -133,7 +161,7 @@ remains closed while that account exists.
 | --- | --- |
 | `201 Created` | Artist account created; the body has `id`, `email`, `role`, `status` and `createdAt`. |
 | `400 Bad Request` | Missing body, malformed JSON, or an invalid token, email or password. |
-| `401 Unauthorized` | The setup token is wrong. |
+| `401 Unauthorised` | The setup token is wrong. |
 | `404 Not Found` | Setup is closed: no `ARTIST_SETUP_TOKEN` is configured, or an artist account already exists. The response is the same in both cases and does not check the token. |
 | `409 Conflict` | An account with this email already exists. It is never promoted to `ARTIST`. |
 
@@ -148,6 +176,16 @@ rate limiting; verify these controls in that environment. Keep
 ```bash
 mvn test
 ```
+
+To also smoke-test the packaged application in the production profile with
+fresh keys supplied through environment variables, run:
+
+```bash
+sh scripts/test-production-authorisation.sh
+```
+
+This runs the full test suite and the integration test against a disposable
+database. It generates temporary keys and removes them afterwards.
 
 Tests run against a disposable PostgreSQL container started automatically by
 Quarkus Dev Services, so Docker must be running. They never use the development

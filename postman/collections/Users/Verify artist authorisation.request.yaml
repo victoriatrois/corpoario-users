@@ -1,0 +1,8 @@
+$kind: http-request
+id: 982869d5-2d8d-4cce-bfea-0b44148a2dc0
+url: "{{baseUrl}}/internal/artist-authorisation"
+method: GET
+headers:
+  Accept: application/json
+  Authorization: "Bearer {{userToken}}"
+order: 1003
