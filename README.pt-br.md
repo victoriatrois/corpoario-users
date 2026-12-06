@@ -48,6 +48,9 @@ mesmo computador. Nesse modo, a interface Swagger UI fica disponível em
 `http://localhost:8081/q/swagger-ui`. Os endpoints de health check e métricas
 Prometheus ficam em `/q/health` e `/q/metrics`.
 
+Para diagnóstico do banco e operações de status de contas, consulte o
+[guia de consultas SQL](docs/consultas-sql.md).
+
 ## Cadastro de clientes
 
 `POST /customers` cria uma conta de cliente a partir de um corpo JSON com

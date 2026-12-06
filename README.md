@@ -50,6 +50,9 @@ same computer. In development mode, Swagger UI is available at
 `http://localhost:8081/q/swagger-ui`. Health checks and Prometheus metrics are
 available at `/q/health` and `/q/metrics`.
 
+For database diagnostics and account status operations, see the
+[SQL guide](docs/sql-queries.md).
+
 ## Customer registration
 
 `POST /customers` creates a customer account from a JSON body with `email` and
